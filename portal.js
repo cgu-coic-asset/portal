@@ -19,9 +19,17 @@
   }
   const T = (zh, en) => (state.lang === 'en' && en ? en : zh);
 
+  const GUEST_CACHE = 'portal.guestEntries';
+
   async function api(action, payload) {
-    const r = await fetch(state.config.apiUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, idToken: state.token || undefined, payload: payload || {} }) });
+    // 後台超過 15 秒沒回應就放棄，改用上次的清單
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    let r;
+    try {
+      r = await fetch(state.config.apiUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, idToken: state.token || undefined, payload: payload || {} }), signal: ctrl ? ctrl.signal : undefined });
+    } finally { if (timer) clearTimeout(timer); }
     const res = await r.json();
     if (!res.ok) {
       if (res.error.code === 'UNAUTHENTICATED' && state.token) { state.token = ''; store(TOKEN_KEY, ''); }
@@ -33,6 +41,11 @@
   // ---------- 顯示入口 ----------
   function renderEntries() {
     const box = $('#entries');
+    if (state.failed) {
+      box.innerHTML = '<p class="muted">' + esc(T('暫時無法載入系統清單，請稍後重新整理。', 'Unable to load the list of systems. Please reload in a moment.')) + ' <button type="button" class="small" id="retryBtn">' + esc(T('重新載入', 'Reload')) + '</button></p>';
+      $('#retryBtn').onclick = () => { box.innerHTML = '<p class="muted">' + esc(T('載入中…', 'Loading…')) + '</p>'; loadEntries().then(renderWho); };
+      return;
+    }
     const list = publicPortal(state.entries, state.loggedIn);
     box.innerHTML = list.length ? list.map((e) => {
       const name = T(e['名稱'], e['英文名稱']);
@@ -55,9 +68,16 @@
       state.canEdit = d.canEdit;
       state.loggedIn = !!d.loggedIn;
       state.email = d.email || '';
+      state.failed = false;
+      // 只記訪客看到的清單（不含限登入、隱藏），後台連不上時用
+      if (!d.loggedIn) store(GUEST_CACHE, JSON.stringify(d.entries));
     } catch (e) {
-      // 後端連不上：先顯示內建清單
-      if (!state.entries.length) state.entries = DEFAULT_PORTAL;
+      // 後台連不上：用這台瀏覽器上次存的訪客清單；沒有就顯示無法載入（不用內建清單，以免露出限登入的系統）
+      let cached = null;
+      try { cached = JSON.parse(load(GUEST_CACHE) || 'null'); } catch (x) { cached = null; }
+      state.entries = Array.isArray(cached) ? cached : [];
+      state.loggedIn = false;
+      state.failed = !Array.isArray(cached);
     }
     renderEntries();
   }
@@ -168,11 +188,11 @@
   (async function start() {
     state.lang = load(LANG_KEY) || (/^zh/i.test(navigator.language || '') ? 'zh' : 'en');
     applyLang();
-    $('#langBtn').onclick = () => { state.lang = state.lang === 'en' ? 'zh' : 'en'; store(LANG_KEY, state.lang); applyLang(); renderEntries(); renderWho(); };
+    $('#langBtn').onclick = () => { state.lang = state.lang === 'en' ? 'zh' : 'en'; store(LANG_KEY, state.lang); applyLang(); if (state.entries.length || state.failed) renderEntries(); renderWho(); };
     try { state.config = await (await fetch('config.json', { cache: 'no-store' })).json(); } catch (e) { state.config = {}; }
-    state.entries = DEFAULT_PORTAL;
-    renderEntries();
+    // 不先畫內建清單：等後台回來才顯示，避免限登入的系統先閃出來
     renderWho();
     if (state.config.apiUrl) { await loadEntries(); renderWho(); }
+    else { state.failed = true; renderEntries(); }
   })();
 })();
