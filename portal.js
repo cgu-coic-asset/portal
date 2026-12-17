@@ -9,7 +9,7 @@
   const esc = (v) => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* 私密模式 */ } };
   const load = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-  const state = { config: {}, token: load(TOKEN_KEY), lang: 'zh', entries: [], canEdit: false, editing: null };
+  const state = { config: {}, token: load(TOKEN_KEY), lang: 'zh', entries: [], canEdit: false, editing: null, loggedIn: false, email: '' };
 
   let toastTimer;
   function toast(msg, bad) {
@@ -33,13 +33,14 @@
   // ---------- 顯示入口 ----------
   function renderEntries() {
     const box = $('#entries');
-    const list = publicPortal(state.entries);
+    const list = publicPortal(state.entries, state.loggedIn);
     box.innerHTML = list.length ? list.map((e) => {
       const name = T(e['名稱'], e['英文名稱']);
       const desc = T(e['說明'], e['英文說明']);
       const tag = T(e['標籤'], e['英文標籤']);
       const inner = '<span class="ic" aria-hidden="true">' + esc(e['圖示'] || '🔗') + '</span><span><h2>' + esc(name) + '</h2><p>' + esc(desc) + '</p>' +
         (tag ? '<span class="chip">' + esc(tag) + '</span> ' : '') +
+        (e['狀態'] === PORTAL_LOGIN ? '<span class="chip warn">' + esc(T('測試中，登入才看得到', 'Testing – visible after sign-in')) + '</span> ' : '') +
         (e['狀態'] === PORTAL_PAUSED ? '<span class="chip warn">' + esc(T('暫停使用', 'Unavailable')) + (T(e['暫停說明'], e['暫停說明英文']) ? '：' + esc(T(e['暫停說明'], e['暫停說明英文'])) : '') + '</span>' : '') + '</span>';
       return e['狀態'] === PORTAL_PAUSED
         ? '<div class="entry paused" aria-disabled="true">' + inner + '</div>'
@@ -52,6 +53,8 @@
       const d = await api('portal.list', { all: !!state.editing });
       state.entries = d.entries;
       state.canEdit = d.canEdit;
+      state.loggedIn = !!d.loggedIn;
+      state.email = d.email || '';
     } catch (e) {
       // 後端連不上：先顯示內建清單
       if (!state.entries.length) state.entries = DEFAULT_PORTAL;
@@ -63,8 +66,17 @@
   function renderWho() {
     const who = $('#who');
     if (state.editing) { who.innerHTML = ''; return; }
-    who.innerHTML = '<button type="button" class="small" id="editBtn">' + esc(T('編輯入口（管理者）', 'Edit (staff)')) + '</button>';
+    who.innerHTML = '<span class="row">' +
+      (state.loggedIn ? '<span class="muted">' + esc(state.email) + '</span><button type="button" class="small" id="outBtn">' + esc(T('登出', 'Sign out')) + '</button>'
+        : '<button type="button" class="small" id="inBtn">' + esc(T('登入', 'Sign in')) + '</button>') +
+      '<button type="button" class="small" id="editBtn">' + esc(T('編輯入口（管理者）', 'Edit (staff)')) + '</button></span>';
     $('#editBtn').onclick = startEdit;
+    if ($('#inBtn')) $('#inBtn').onclick = () => showLogin(false);
+    if ($('#outBtn')) $('#outBtn').onclick = () => {
+      state.token = ''; store(TOKEN_KEY, '');
+      if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+      state.loggedIn = false; state.email = ''; renderWho(); loadEntries();
+    };
   }
 
   async function startEdit() {
@@ -80,19 +92,25 @@
     }
   }
 
-  function showLogin() {
+  /** forEdit：登入後直接進編輯（管理者）；否則只是登入看限登入的入口（測試人員）。 */
+  function showLogin(forEdit = true) {
     const ed = $('#editor');
     ed.hidden = false;
-    ed.innerHTML = '<h2>' + esc(T('管理者登入', 'Staff sign-in')) + '</h2><p class="muted">' + esc(T('用空間門禁系統的管理帳號登入（Admin、Super 才能編輯）。', 'Sign in with your staff Google account (Admin or Super).')) + '</p><div id="gis"></div>';
+    ed.innerHTML = forEdit
+      ? '<h2>' + esc(T('管理者登入', 'Staff sign-in')) + '</h2><p class="muted">' + esc(T('用空間門禁系統的管理帳號登入（Admin、Super 才能編輯）。', 'Sign in with your staff Google account (Admin or Super).')) + '</p><div id="gis"></div>'
+      : '<h2>' + esc(T('登入', 'Sign in')) + '</h2><p class="muted">' + esc(T('用 Google 帳號登入後，可以看到還在測試、限登入的系統。', 'Sign in with Google to see systems that are still being tested.')) + '</p><div id="gis"></div>';
     const draw = () => {
       if (!window.google || !google.accounts) return setTimeout(draw, 150);
-      google.accounts.id.initialize({ client_id: state.config.clientId, callback: (r) => { state.token = r.credential; store(TOKEN_KEY, r.credential); ed.hidden = true; startEdit(); } });
+      google.accounts.id.initialize({ client_id: state.config.clientId, callback: async (r) => {
+        state.token = r.credential; store(TOKEN_KEY, r.credential); ed.hidden = true;
+        if (forEdit) startEdit(); else { await loadEntries(); renderWho(); }
+      } });
       google.accounts.id.renderButton($('#gis'), { theme: 'outline', size: 'large', text: 'signin', shape: 'pill' });
     };
     draw();
   }
 
-  const STATES = [['開放', '開放（可以點）'], ['暫停', '暫停（灰色、不能點）'], ['隱藏', '隱藏（不顯示）']];
+  const STATES = [['開放', '開放（可以點）'], ['限登入', '限登入（登入才看得到，測試用）'], ['暫停', '暫停（灰色、不能點）'], ['隱藏', '隱藏（不顯示）']];
   const F = [['名稱', '名稱（中文）'], ['英文名稱', '名稱（英文）'], ['說明', '說明（中文）'], ['英文說明', '說明（英文）'], ['網址', '網址（https://…）'],
     ['圖示', '圖示（一個 emoji，例 🖥️）'], ['標籤', '標籤（中文，例：需登入）'], ['英文標籤', '標籤（英文）'], ['暫停說明', '暫停說明（中文）'], ['暫停說明英文', '暫停說明（英文）']];
 
@@ -155,6 +173,6 @@
     state.entries = DEFAULT_PORTAL;
     renderEntries();
     renderWho();
-    if (state.config.apiUrl) await loadEntries();
+    if (state.config.apiUrl) { await loadEntries(); renderWho(); }
   })();
 })();
