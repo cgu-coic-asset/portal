@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#14507a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#13324a" media="(prefers-color-scheme: dark)">
+<title>智慧運算學院 系統入口 COIC Portal</title>
+<link rel="icon" href="cgu-logo.png">
+<style>
+  /* 配色同 cgu-coic-asset、cgu-coic-space */
+  :root {
+    color-scheme: light dark;
+    --bg: #f3f5f8; --card: #ffffff; --surface-2: #f7f9fb; --text: #17202b; --muted: #5b6676; --line: #e1e6ec;
+    --accent: #14507a; --accent-text: #ffffff; --accent-soft: #e6f0f7; --warn: #b45309; --warn-soft: #fdf3e4; --bad: #b42318;
+    --bar: #14507a; --bar-text: #ffffff; --shadow: 0 1px 2px rgba(16, 24, 40, .06); --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1318; --card: #181d24; --surface-2: #1f252e; --text: #e7ebf0; --muted: #9aa5b4; --line: #2a313b;
+      --accent: #7cc0e8; --accent-text: #06263b; --accent-soft: #13314a; --warn: #f2b45a; --warn-soft: #3a2a12; --bad: #ff8a7a; --bar: #13324a; --bar-text: #e7ebf0;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+  a { color: var(--accent); }
+  .topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); background: var(--bar); color: var(--bar-text); }
+  .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .brand img { width: 36px; height: 36px; border-radius: 8px; background: #fff; padding: 2px; }
+  .brand b { display: block; font-size: 1.05rem; line-height: 1.2; }
+  .brand small { opacity: .85; font-size: .75rem; }
+  .topbar .sp { margin-left: auto; }
+  button, .btn { font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .topbar button { background: transparent; color: inherit; border-color: rgba(255, 255, 255, .4); min-height: 34px; padding: 4px 12px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.small { min-height: 32px; padding: 3px 10px; font-size: .85rem; }
+  button:disabled { opacity: .55; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.4rem; margin: .2em 0 .2em; }
+  .lead { color: var(--muted); margin: 0 0 18px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+  .entry { display: flex; gap: 14px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 16px; color: inherit; text-decoration: none; min-height: 110px; }
+  a.entry:hover, a.entry:focus-visible { border-color: var(--accent); }
+  .entry .ic { font-size: 2rem; line-height: 1; width: 44px; text-align: center; flex: none; }
+  .entry h2 { font-size: 1.08rem; margin: 0 0 4px; color: var(--accent); }
+  .entry p { margin: 0; color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+  .entry.paused { opacity: .7; cursor: default; }
+  .entry.paused h2 { color: var(--muted); }
+  .chip { display: inline-block; padding: 0 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .78rem; margin-top: 6px; }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  footer { max-width: 1040px; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: .85rem; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .muted { color: var(--muted); }
+  /* 編輯 */
+  .editor { margin-top: 28px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .editor h2 { margin: 0 0 8px; font-size: 1.15rem; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .ed-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; background: var(--surface-2); }
+  .ed-item.hidden-entry { opacity: .7; }
+  .fields { display: grid; gap: 8px 12px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+  label { display: block; font-size: .85rem; font-weight: 600; }
+  input, select { width: 100%; font: inherit; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--text); }
+  .notice { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 8px 12px; border-radius: 8px; margin: 10px 0; }
+  .notice.bad { border-color: var(--bad); }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px;
+    background: #1f2a37; color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+  .toast.show { opacity: 1; } .toast.bad { background: var(--bad); }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+  .visually-hidden { position: absolute !important; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+  html[data-lang="zh"] .en, html[data-lang="en"] .zh { display: none !important; }
+</style>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="portal-rules.js?v=dev"></script>
+<script src="portal.js?v=dev" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><img src="cgu-logo.png" alt=""><span><b><span class="zh">智慧運算學院 系統入口</span><span class="en">COIC Systems Portal</span></b><small>長庚大學智慧運算學院 College of Intelligent Computing, Chang Gung University</small></span></a>
+  <span class="sp"></span>
+  <button type="button" id="langBtn">English</button>
+</header>
+<main>
+  <h1><span class="zh">學院系統入口</span><span class="en">College systems</span></h1>
+  <p class="lead"><span class="zh">請選擇要使用的系統。</span><span class="en">Choose a system.</span></p>
+  <div class="grid" id="entries" aria-live="polite"><p class="muted">載入中… Loading…</p></div>
+  <section class="editor" id="editor" hidden></section>
+</main>
+<footer>
+  <span>© College of Intelligent Computing, Chang Gung University</span>
+  <span id="who"></span>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
